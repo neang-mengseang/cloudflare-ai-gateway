@@ -49,9 +49,7 @@ All data shown is made-up demo data.
 
 ## Deploy
 
-**One click:** use the button above.
-
-**From the command line** (Node 22+):
+**From the command line** (Node 22+). Recommended: it needs no GitHub connection.
 
 ```sh
 npm install
@@ -59,6 +57,8 @@ npx wrangler login
 npx wrangler d1 create cloudflare-ai-gateway   # add the printed database_id to wrangler.jsonc
 npm run deploy
 ```
+
+**One click (alternative):** use the Deploy to Cloudflare button above. It connects your GitHub account, so it can fail if that authorization has expired; reinstall the Cloudflare GitHub App and try again.
 
 **Then open your Worker URL straight away and register.** The first account created becomes the platform admin, so until you do, anyone who finds the URL can claim it.
 
