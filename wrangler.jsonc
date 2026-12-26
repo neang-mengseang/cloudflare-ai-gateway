@@ -7,7 +7,7 @@
   "d1_databases": [
     { "binding": "DB", "database_name": "cloudflare-ai-gateway", "migrations_dir": "migrations" }
   ],
-  "assets": { "directory": "public" },
+  "assets": { "directory": "dist" },
   "vars": {
     // "default" is created automatically by Cloudflare on first use.
     "AI_GATEWAY_ID": "default",

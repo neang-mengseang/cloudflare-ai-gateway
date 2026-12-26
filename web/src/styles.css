@@ -1,0 +1,42 @@
+@import "tailwindcss";
+@import "@fontsource-variable/schibsted-grotesk";
+@import "@fontsource-variable/jetbrains-mono";
+
+@theme inline {
+  --font-sans: "Schibsted Grotesk Variable", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono Variable", ui-monospace, monospace;
+  --color-bg: var(--bg);
+  --color-panel: var(--panel);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-accent: var(--accent);
+  --color-bad: var(--bad);
+  --color-rail: #171a33;
+}
+
+:root {
+  color-scheme: light;
+  --bg: #f3f4f9; --panel: #ffffff; --ink: #171a33; --muted: #636883; --line: #e2e4ee;
+  --accent: #3d4ee6; --bad: #d03b3b;
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #0f1120; --panel: #171a2b; --ink: #eceefa; --muted: #9a9fbd; --line: #2a2e47;
+  --accent: #6c7bff; --bad: #e2574c;
+}
+
+body { background: var(--bg); color: var(--ink); font-family: var(--font-sans); }
+button, a, select { cursor: pointer; }
+button:disabled { cursor: default; opacity: .5; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+@utility panel { @apply rounded-xl border border-line bg-panel; }
+@utility field { @apply w-full rounded-lg border border-line bg-panel px-3 py-2 text-sm text-ink placeholder:text-muted; }
+@utility btn { @apply inline-flex items-center justify-center gap-2 rounded-lg border border-line bg-panel px-3 py-2 text-sm font-medium transition-colors hover:border-accent; }
+@utility btn-primary { @apply inline-flex items-center justify-center gap-2 rounded-lg bg-accent px-3.5 py-2 text-sm font-medium text-white transition hover:brightness-110; }
+
+/* Dashes travelling along a route show that it carried traffic. */
+.flow { stroke-dasharray: 2 14; stroke-linecap: round; animation: flow 1.1s linear infinite; }
+@keyframes flow { to { stroke-dashoffset: -16; } }
+@media (prefers-reduced-motion: reduce) { .flow { animation: none; } }

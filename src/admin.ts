@@ -1,7 +1,7 @@
 /** Dashboard API, mounted at /admin/api. Protected by the ADMIN_TOKEN secret. */
 import { Hono } from "hono";
 import { bearer, generateKey, safeEqual, sha256 } from "./auth";
-import { resolveModel } from "./config";
+import { EXTERNAL_MODELS, MODEL_ALIASES, resolveModel } from "./config";
 import { apiError } from "./errors";
 
 export const admin = new Hono<{ Bindings: Env }>();
@@ -72,6 +72,16 @@ const DETAIL = `r.created_at, k.name AS key_name, r.key_id, r.model, r.endpoint,
   r.prompt_tokens, r.completion_tokens, r.latency_ms, r.ttft_ms, r.error
   FROM requests r LEFT JOIN api_keys k ON k.id = r.key_id`;
 
+/** Everything a key can be pointed at, for the model picker and catalogue. */
+admin.get("/models", (c) =>
+  c.json({
+    models: [
+      ...Object.entries(MODEL_ALIASES).map(([alias, id]) => ({ id, alias })),
+      ...EXTERNAL_MODELS.map((id) => ({ id, alias: null })),
+    ],
+  }),
+);
+
 /** ?range=24h|7d|30d and optional ?key=<id> to look at a single API key. */
 admin.get("/usage", async (c) => {
   const f = filters((name) => c.req.query(name));
@@ -85,7 +95,7 @@ admin.get("/usage", async (c) => {
     CAST(COALESCE(AVG(r.latency_ms), 0) AS INTEGER) AS avg_latency_ms,
     CAST(AVG(r.ttft_ms) AS INTEGER) AS avg_ttft_ms`;
   const query = (sql: string) => c.env.DB.prepare(sql).bind(f.since, f.keyId);
-  const [totals, p95, series, models, keys, statuses, recent] = await c.env.DB.batch([
+  const [totals, p95, series, models, keys, statuses, recent, flows] = await c.env.DB.batch([
     query(`SELECT ${columns} FROM requests r WHERE ${WHERE}`),
     query(`SELECT r.latency_ms AS value FROM requests r WHERE ${WHERE} ORDER BY r.latency_ms
       LIMIT 1 OFFSET (SELECT CAST(COUNT(*) * 0.95 AS INTEGER) FROM requests r WHERE ${WHERE})`),
@@ -95,6 +105,7 @@ admin.get("/usage", async (c) => {
     query(`SELECT r.key_id, ${columns} FROM requests r WHERE ${WHERE} GROUP BY r.key_id`),
     query(`SELECT r.status, COUNT(*) AS requests FROM requests r WHERE ${WHERE} GROUP BY r.status ORDER BY r.status`),
     query(`SELECT ${DETAIL} WHERE ${WHERE} ORDER BY r.id DESC LIMIT 100`),
+    query(`SELECT r.key_id, r.model, COUNT(*) AS requests FROM requests r WHERE ${WHERE} GROUP BY r.key_id, r.model`),
   ]);
   const p95Row = p95.results[0] as { value: number } | undefined;
   return c.json({
@@ -106,6 +117,7 @@ admin.get("/usage", async (c) => {
     keys: keys.results,
     statuses: statuses.results,
     recent: recent.results,
+    flows: flows.results,
   });
 });
 

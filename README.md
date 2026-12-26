@@ -20,20 +20,22 @@ An open-source, self-hosted, OpenAI-compatible AI gateway you can deploy to your
 
 All data shown is made-up demo data.
 
-### Usage overview
-![Usage totals and traffic chart](docs/screenshots/overview.png)
+### Overview: live traffic routes, charts and per-model usage
+![Overview](docs/screenshots/overview.png)
+
+### Dark mode
+![Overview in dark mode](docs/screenshots/overview-dark.png)
 
 ### API keys
-![Create, monitor and revoke API keys](docs/screenshots/api-keys.png)
+![API keys with usage for each](docs/screenshots/api-keys.png)
 
-### Monitoring one key
-![Usage filtered to a single API key](docs/screenshots/monitor-key.png)
+![Create a key and pick its allowed models](docs/screenshots/create-key.png)
 
 ### Request log
-![Recent requests with status, tokens and latency](docs/screenshots/requests.png)
+![Searchable request log with details](docs/screenshots/requests.png)
 
-### Sign in
-![Admin token sign-in](docs/screenshots/login.png)
+### Models
+![Model catalogue with a ready-to-copy request](docs/screenshots/models.png)
 
 ## Deploy
 
@@ -87,11 +89,22 @@ External models need either [Unified Billing](https://developers.cloudflare.com/
 | `DEFAULT_RPM` | `wrangler.jsonc` | `60` |
 | `LOG_RETENTION_DAYS` | `wrangler.jsonc` | `90` |
 
+## Project layout
+
+| Path | Contents |
+|---|---|
+| `src/` | Worker: public `/v1` API, admin API, provider translation |
+| `web/` | Dashboard: React, Tailwind CSS, Motion, Recharts, Lucide icons |
+| `migrations/` | D1 schema |
+
+Provider logos come from [LobeHub Icons](https://github.com/lobehub/lobe-icons). All logos are trademarks of their owners and are used only to identify models.
+
 ## Local development
 
 ```sh
 cp .dev.vars.example .dev.vars   # then edit ADMIN_TOKEN
-npm run dev
+npm run dev        # build the dashboard and start the Worker
+npm run dev:web    # optional, second terminal: dashboard with hot reload
 ```
 
 AI calls run on your Cloudflare account even in local development, so `npx wrangler login` is required and usage is billed. `npm test` uses a stub and needs no account.
