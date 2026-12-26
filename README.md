@@ -115,7 +115,7 @@ External models need either [Unified Billing](https://developers.cloudflare.com/
 
 ## Usage and billing tracking
 
-**Free allowance:** Workers AI includes 10,000 Neurons a day, resetting at 00:00 UTC. The gateway *estimates* Neurons from token counts and the [published rates](https://developers.cloudflare.com/workers-ai/platform/pricing/). It cannot see other apps on your account, and requests without token counts are not included.
+**Free allowance:** Workers AI includes 10,000 Neurons a day, resetting at 00:00 UTC. The gateway *estimates* Neurons from token counts and the [published rates](https://developers.cloudflare.com/workers-ai/platform/pricing/). Every Workers AI request gets an estimate, shown per request, key, model and over time; when a model reports no token count, it is approximated from text length. It cannot see other apps on your account.
 
 **Credits and spend (optional):** create a Cloudflare API token with *AI Gateway Read* and *Account Analytics Read*, then:
 

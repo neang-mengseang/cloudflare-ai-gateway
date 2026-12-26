@@ -235,6 +235,12 @@ describe("gateway", () => {
 
     const after = (await request("/admin/api/billing", ADMIN)).json();
     expect(after.free.used - before.free.used).toBe(200);
+    expect((await request(`/admin/api/usage?key=${id}`, ADMIN)).json().recent[0].neurons).toBe(200);
+
+    // A model that reports no token counts is still estimated from text length.
+    const silent = await createKey();
+    await chat(silent.key, "fast");
+    expect((await request(`/admin/api/usage?key=${silent.id}`, ADMIN)).json().totals.neurons).toBeGreaterThan(0);
     expect(after.account).toEqual({ configured: false });
     expect((await request(`/admin/api/usage?key=${id}`, ADMIN)).json().totals.neurons).toBe(200);
 

@@ -101,7 +101,7 @@ export function toCompletion(model: string, result: Json): Json {
   };
 }
 
-export type StreamResult = { usage: Usage | null; status: number; error: string | null; ttftMs: number | null };
+export type StreamResult = { usage: Usage | null; status: number; error: string | null; ttftMs: number | null; outputChars: number };
 
 /**
  * Re-emits a provider SSE stream as OpenAI chat.completion.chunk events.
@@ -125,11 +125,12 @@ export function toOpenAIStream(
   let ttftMs: number | null = null;
   let error: string | null = null;
   let done = false;
+  let outputChars = 0;
 
   const finish = (status: number, message = error) => {
     if (done) return;
     done = true;
-    onDone({ usage: sawUsage ? usage(prompt, completion) : null, status, error: message, ttftMs });
+    onDone({ usage: sawUsage ? usage(prompt, completion) : null, status, error: message, ttftMs, outputChars });
   };
 
   function convert(event: Json): Json | null {
@@ -184,6 +185,7 @@ export function toOpenAIStream(
       out = convert(event);
     }
     if (!out) return null;
+    outputChars += out.choices?.[0]?.delta?.content?.length ?? 0;
     ttftMs ??= Date.now() - started;
     return encoder.encode(`data: ${JSON.stringify(out)}\n\n`);
   }

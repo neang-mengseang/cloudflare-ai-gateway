@@ -16,7 +16,7 @@ export type Billing = {
 export type RequestRow = {
   created_at: number; key_name: string | null; key_id: string; model: string; endpoint: string;
   status: number; streamed: number; prompt_tokens: number | null; completion_tokens: number | null;
-  latency_ms: number; ttft_ms: number | null; error: string | null;
+  latency_ms: number; ttft_ms: number | null; neurons: number | null; error: string | null;
 };
 export type Usage = {
   totals: Stats & { p95_latency_ms: number };

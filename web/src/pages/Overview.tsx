@@ -4,7 +4,7 @@ import type { ApiKey, Billing, Usage } from "../api";
 import { BillingPanel } from "../BillingPanel";
 import { ModelName } from "../providers";
 import { RouteMap } from "../RouteMap";
-import { compact, Count, Empty, num, Table } from "../ui";
+import { compact, Count, Empty, neurons, num, Table } from "../ui";
 
 const ms = (v: number) => `${num(v)} ms`;
 const percent = (v: number) => `${(v / 10).toFixed(1)}%`;
@@ -23,6 +23,7 @@ function buckets({ series, bucket_ms: size, since }: Usage) {
       Succeeded: (p?.requests ?? 0) - (p?.errors ?? 0),
       Failed: p?.errors ?? 0,
       Tokens: (p?.prompt_tokens ?? 0) + (p?.completion_tokens ?? 0),
+      Neurons: Math.round(p?.neurons ?? 0),
     });
   }
   return out;
@@ -70,13 +71,14 @@ export function Overview({ usage, keys, billing, onKey }: { usage: Usage; keys: 
     { label: "Requests", value: t.requests, note: `${num(t.errors)} failed, ${num(t.rate_limited)} rate limited` },
     { label: "Success rate", value: success, format: percent, note: usage.statuses.map((s) => `${s.status}: ${num(s.requests)}`).join(", ") || "No requests yet" },
     { label: "Tokens", value: tokens, format: compact, note: `${compact(t.prompt_tokens)} in, ${compact(t.completion_tokens)} out` },
+    { label: "Neurons", value: Math.round(t.neurons), format: compact, note: "Estimated, Workers AI only" },
     { label: "p95 latency", value: t.p95_latency_ms, format: ms, note: `${ms(t.avg_latency_ms)} average, first token ${t.avg_ttft_ms == null ? "not measured" : ms(t.avg_ttft_ms)}` },
   ];
   const busiest = Math.max(1, ...usage.models.map((m) => m.requests));
 
   return (
     <div className="space-y-4">
-      <section className="panel grid divide-line max-lg:grid-cols-2 lg:grid-cols-4 lg:divide-x">
+      <section className="panel grid divide-line max-lg:grid-cols-2 lg:grid-cols-5 lg:divide-x">
         {stats.map((s) => (
           <div key={s.label} className="p-4">
             <p className="text-sm text-muted">{s.label}</p>
@@ -93,9 +95,10 @@ export function Overview({ usage, keys, billing, onKey }: { usage: Usage; keys: 
         <RouteMap flows={usage.flows} keys={keys} onKey={onKey} />
       </section>
 
-      <div className="grid gap-4 xl:grid-cols-2">
+      <div className="grid gap-4 xl:grid-cols-3">
         <Chart title="Requests" data={data} bars={[{ key: "Succeeded", color: "var(--accent)" }, { key: "Failed", color: "var(--bad)" }]} />
         <Chart title="Tokens" data={data} bars={[{ key: "Tokens", color: "var(--accent)" }]} />
+        <Chart title="Neurons" data={data} bars={[{ key: "Neurons", color: "var(--accent)" }]} />
       </div>
 
       <section className="panel">
@@ -113,7 +116,7 @@ export function Overview({ usage, keys, billing, onKey }: { usage: Usage; keys: 
                 </td>
                 <td className="tabular-nums">{num(m.errors)}</td>
                 <td className="tabular-nums">{num(m.prompt_tokens + m.completion_tokens)}</td>
-                <td className="tabular-nums">{m.model.startsWith("@cf/") ? num(Math.round(m.neurons)) : "—"}</td>
+                <td className="tabular-nums">{m.model.startsWith("@cf/") ? neurons(m.neurons) : "—"}</td>
                 <td className="tabular-nums">{ms(m.avg_latency_ms)}</td>
               </tr>
             ))}

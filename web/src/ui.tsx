@@ -5,6 +5,10 @@ import { type ReactNode, useEffect, useRef, useState } from "react";
 export const num = (value: number) => value.toLocaleString();
 export const compact = (value: number) => Intl.NumberFormat("en", { notation: "compact", maximumFractionDigits: 1 }).format(value);
 
+/** Workers AI Neurons; small requests keep a decimal so they do not read as zero. */
+export const neurons = (value: number) =>
+  value > 0 && value < 10 ? value.toFixed(value < 0.1 ? 3 : 1) : Math.round(value).toLocaleString();
+
 export function ago(time: number | null) {
   if (!time) return "Never";
   const seconds = Math.max(0, (Date.now() - time) / 1000);

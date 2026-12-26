@@ -3,7 +3,7 @@ import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { cors } from "hono/cors";
 import { bearer, sha256 } from "./auth";
-import { estimateNeurons } from "./billing";
+import { approximateUsage, estimateNeurons } from "./billing";
 import { loadCatalog } from "./catalog";
 import { MODEL_ALIASES, resolveModel } from "./config";
 import { apiError, BadRequest } from "./errors";
@@ -15,6 +15,8 @@ type Log = {
   usage?: Usage | null;
   error?: string;
   streamed?: boolean;
+  /** Stands in for missing token counts when estimating Neurons. */
+  approximate?: Usage;
   /** Set when the stream writes its own log row once it ends. */
   deferred?: boolean;
 };
@@ -35,11 +37,12 @@ type Entry = {
   ttftMs?: number | null;
   streamed?: boolean;
   error?: string | null;
+  approximate?: Usage;
 };
 
 async function record(env: Env, e: Entry) {
   const now = Date.now();
-  const neurons = await estimateNeurons(e.model, e.usage);
+  const neurons = await estimateNeurons(e.model, e.usage ?? (e.status === 200 ? e.approximate : null));
   return env.DB.prepare(
     `INSERT INTO requests (key_id, model, endpoint, status, prompt_tokens, completion_tokens,
        latency_ms, ttft_ms, streamed, error, created_at, neurons)
@@ -156,7 +159,11 @@ api.post("/chat/completions", async (c) => {
       let done!: (result: StreamResult) => void;
       const finished = new Promise<StreamResult>((resolve) => (done = resolve));
       c.executionCtx.waitUntil(
-        finished.then((r) => record(c.env, { keyId: key.id, model, endpoint: "chat", started, streamed: true, ...r })),
+        finished.then(({ outputChars, ...r }) =>
+          record(c.env, {
+            keyId: key.id, model, endpoint: "chat", started, streamed: true,
+            approximate: approximateUsage(body.messages, outputChars), ...r,
+          })),
       );
       const includeUsage = body.stream_options?.include_usage === true;
       return new Response(toOpenAIStream(model, result, { started, includeUsage }, done), {
@@ -165,6 +172,7 @@ api.post("/chat/completions", async (c) => {
     }
     const completion = toCompletion(model, result);
     log.usage = readUsage(result);
+    log.approximate = approximateUsage(body.messages, completion.choices?.[0]?.message?.content ?? "");
     return c.json(completion);
   } catch (error) {
     return modelError(log, error);
@@ -196,6 +204,7 @@ api.post("/embeddings", async (c) => {
       Array.isArray(item) ? { object: "embedding", index, embedding: item } : item,
     );
     log.usage = readUsage(result);
+    log.approximate = approximateUsage(input.join(""));
     return c.json({ object: "list", data, model, usage: log.usage ?? { prompt_tokens: 0, total_tokens: 0 } });
   } catch (error) {
     return modelError(log, error);

@@ -46,6 +46,17 @@ export async function estimateNeurons(model: string, usage: Usage | null | undef
   return (usage.prompt_tokens * rate.input + usage.completion_tokens * rate.output) / 1_000_000;
 }
 
+/** Rough token count (about four characters each), used only when a model reports none. */
+export function approximateUsage(input: unknown, output: unknown = ""): Usage {
+  const tokens = (value: unknown) => {
+    const chars = typeof value === "number" ? value : (typeof value === "string" ? value : JSON.stringify(value ?? "")).length;
+    return Math.ceil(chars / 4);
+  };
+  const prompt = tokens(input);
+  const completion = output === "" ? 0 : tokens(output);
+  return { prompt_tokens: prompt, completion_tokens: completion, total_tokens: prompt + completion };
+}
+
 export const startOfUtcDay = (now = Date.now()) => Math.floor(now / DAY) * DAY;
 
 async function cloudflare(env: Env, path: string, init: RequestInit = {}): Promise<any> {

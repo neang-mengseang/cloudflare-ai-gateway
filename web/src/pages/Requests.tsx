@@ -2,7 +2,7 @@ import { ChevronDown, CircleAlert, CircleCheck, Radio, ScrollText, SearchX } fro
 import { Fragment, useState } from "react";
 import type { RequestRow } from "../api";
 import { ModelName } from "../providers";
-import { Empty, num, Table } from "../ui";
+import { Empty, neurons, num, Table } from "../ui";
 
 function Status({ code }: { code: number }) {
   const ok = code < 400;
@@ -32,7 +32,7 @@ export function Requests({ rows }: { rows: RequestRow[] }) {
               Calls made with your keys are listed here, including failed and rate-limited ones.
             </Empty>
       ) : (
-        <Table head={["Time", "Model", "Key", "Status", "Tokens in / out", "Latency", ""]}>
+        <Table head={["Time", "Model", "Key", "Status", "Tokens in / out", "Neurons", "Latency", ""]}>
           {shown.map((r, i) => (
             <Fragment key={`${r.created_at}-${i}`}>
               <tr className="hover:bg-bg">
@@ -41,6 +41,7 @@ export function Requests({ rows }: { rows: RequestRow[] }) {
                 <td>{r.key_name ?? "Deleted key"}</td>
                 <td><Status code={r.status} /></td>
                 <td className="tabular-nums">{r.prompt_tokens == null ? "—" : num(r.prompt_tokens)} / {r.completion_tokens == null ? "—" : num(r.completion_tokens)}</td>
+                <td className="tabular-nums" title={r.model.startsWith("@cf/") ? "Estimated" : "Billed in dollars, not Neurons"}>{r.neurons == null ? "—" : neurons(r.neurons)}</td>
                 <td className="tabular-nums">{num(r.latency_ms)} ms {!!r.streamed && <Radio size={14} className="ml-1 inline text-accent" aria-label="Streamed" />}</td>
                 <td>
                   <button type="button" onClick={() => setOpen(open === i ? null : i)} aria-expanded={open === i} aria-label="Details">
@@ -50,7 +51,7 @@ export function Requests({ rows }: { rows: RequestRow[] }) {
               </tr>
               {open === i && (
                 <tr className="bg-bg">
-                  <td colSpan={7}>
+                  <td colSpan={8}>
                     <dl className="flex flex-wrap gap-x-10 gap-y-2 text-xs [&_dt]:text-muted">
                       <div><dt>Model ID</dt><dd className="font-mono">{r.model}</dd></div>
                       <div><dt>Endpoint</dt><dd>{r.endpoint}</dd></div>
