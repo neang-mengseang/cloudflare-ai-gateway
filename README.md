@@ -1,0 +1,108 @@
+# Cloudflare AI Gateway
+
+An open-source, self-hosted, OpenAI-compatible AI gateway you can deploy to your own Cloudflare account. It runs on Cloudflare Workers and sends requests through [Cloudflare AI Gateway](https://developers.cloudflare.com/ai-gateway/) to Workers AI, OpenAI, Anthropic and Google models.
+
+> Community project. Not affiliated with, endorsed by, or sponsored by Cloudflare, Inc. "Cloudflare" is a trademark of Cloudflare, Inc.
+
+[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/neang-mengseang/cloudflare-ai-gateway)
+
+## Features
+
+- `/v1/chat/completions` (with streaming), `/v1/embeddings`, `/v1/models`
+- Your own API keys, stored only as SHA-256 hashes, with per-key rate limits and model restrictions
+- Dashboard: generate and revoke keys, and monitor each one over 24h, 7d or 30d
+- Tracking: requests, success rate, rate-limit hits, status codes, prompt and completion tokens, average and p95 latency, time to first token, error messages, traffic chart, CSV export
+- Rejected, failed and disconnected requests are logged too (not ones with an invalid key)
+- Model aliases (`fast`, `smart`, `gemma`, `embed`)
+- Workers AI works without any provider API key
+
+## Screenshots
+
+All data shown is made-up demo data.
+
+### Usage overview
+![Usage totals and traffic chart](docs/screenshots/overview.png)
+
+### API keys
+![Create, monitor and revoke API keys](docs/screenshots/api-keys.png)
+
+### Monitoring one key
+![Usage filtered to a single API key](docs/screenshots/monitor-key.png)
+
+### Request log
+![Recent requests with status, tokens and latency](docs/screenshots/requests.png)
+
+### Sign in
+![Admin token sign-in](docs/screenshots/login.png)
+
+## Deploy
+
+**One click:** use the button above, then enter a long random `ADMIN_TOKEN` when asked.
+
+**From the command line** (Node 22+):
+
+```sh
+npm install
+npx wrangler login
+npx wrangler d1 create cloudflare-ai-gateway   # add the printed database_id to wrangler.jsonc
+npm run deploy
+npx wrangler secret put ADMIN_TOKEN            # 16+ characters
+```
+
+Open your Worker URL, sign in with the admin token and create an API key.
+
+## Use
+
+```sh
+curl https://YOUR-WORKER.workers.dev/v1/chat/completions \
+  -H "Authorization: Bearer cag_..." \
+  -H "Content-Type: application/json" \
+  -d '{"model":"fast","messages":[{"role":"user","content":"Hello"}]}'
+```
+
+With an OpenAI SDK:
+
+```ts
+const client = new OpenAI({ baseURL: "https://YOUR-WORKER.workers.dev/v1", apiKey: "cag_..." });
+```
+
+## Models
+
+| You send | Runs on |
+|---|---|
+| `fast`, `smart`, `gemma`, `embed` | Workers AI (aliases in `src/config.ts`) |
+| `@cf/...` | Workers AI |
+| `openai/...`, `anthropic/...`, `google/...` | That provider, through AI Gateway |
+
+External models need either [Unified Billing](https://developers.cloudflare.com/ai-gateway/features/unified-billing/) credits or your provider key stored in the gateway (BYOK, alias `default`). Provider keys never go into this Worker.
+
+**Cost warning:** a key with no model restriction can call paid models. Set "Allowed models" on keys you hand to others.
+
+## Configuration
+
+| Setting | Where | Default |
+|---|---|---|
+| `ADMIN_TOKEN` | secret | none (dashboard disabled until set) |
+| `AI_GATEWAY_ID` | `wrangler.jsonc` | `default` |
+| `DEFAULT_RPM` | `wrangler.jsonc` | `60` |
+| `LOG_RETENTION_DAYS` | `wrangler.jsonc` | `90` |
+
+## Local development
+
+```sh
+cp .dev.vars.example .dev.vars   # then edit ADMIN_TOKEN
+npm run dev
+```
+
+AI calls run on your Cloudflare account even in local development, so `npx wrangler login` is required and usage is billed. `npm test` uses a stub and needs no account.
+
+## Limitations
+
+- Anthropic models: text only; tool calling is not translated yet.
+- Token counts are recorded only when the provider reports them.
+- No cost estimates; see the AI Gateway dashboard for spend.
+- Usage logs never store prompts or responses, but provider error messages are kept. AI Gateway's own logging is on by default and does store prompts; change it in the Cloudflare dashboard.
+
+## License
+
+[MIT](LICENSE)

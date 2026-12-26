@@ -1,0 +1,23 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "cloudflare-ai-gateway",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-08-22",
+  "ai": { "binding": "AI" },
+  "d1_databases": [
+    { "binding": "DB", "database_name": "cloudflare-ai-gateway", "migrations_dir": "migrations" }
+  ],
+  "assets": { "directory": "public" },
+  "vars": {
+    // "default" is created automatically by Cloudflare on first use.
+    "AI_GATEWAY_ID": "default",
+    // Requests per minute for keys created without an explicit limit.
+    "DEFAULT_RPM": "60",
+    "LOG_RETENTION_DAYS": "90"
+  },
+  "triggers": { "crons": ["17 3 * * *"] },
+  "observability": {
+    "enabled": true,
+    "traces": { "enabled": true }
+  }
+}

@@ -1,0 +1,45 @@
+{
+  "name": "cloudflare-ai-gateway",
+  "version": "0.1.0",
+  "description": "OpenAI-compatible AI gateway template for Cloudflare Workers: API keys, rate limits, usage dashboard, Workers AI and AI Gateway.",
+  "license": "MIT",
+  "type": "module",
+  "keywords": [
+    "cloudflare",
+    "cloudflare-workers",
+    "ai-gateway",
+    "cloudflare-ai-gateway",
+    "workers-ai",
+    "openai-compatible",
+    "llm-proxy",
+    "template"
+  ],
+  "scripts": {
+    "dev": "npm run db:local && wrangler dev",
+    "db:local": "wrangler d1 migrations apply DB --local",
+    "db:remote": "wrangler d1 migrations apply DB --remote",
+    "deploy": "npm run db:remote && wrangler deploy",
+    "types": "wrangler types",
+    "typecheck": "wrangler types && tsc --noEmit",
+    "test": "vitest run"
+  },
+  "cloudflare": {
+    "bindings": {
+      "ADMIN_TOKEN": {
+        "description": "Password for the admin dashboard. Use a long random string (at least 32 characters)."
+      },
+      "DB": {
+        "description": "D1 database that stores hashed API keys and usage logs."
+      }
+    }
+  },
+  "dependencies": {
+    "hono": "^5.0.5"
+  },
+  "devDependencies": {
+    "@cloudflare/vitest-plugin": "^1.13.2",
+    "typescript": "^7.1.2",
+    "vitest": "^4.1.12",
+    "wrangler": "^4.177.0"
+  }
+}
