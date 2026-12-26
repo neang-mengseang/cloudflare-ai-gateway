@@ -165,10 +165,11 @@ export function Keys({ keys, catalog, usage, onMonitor, onChanged, onError }: Pr
                   ? key.allowed_models.slice(0, 5).map((m) => <Logo key={m} model={m} size={26} />)
                   : <span className="text-sm text-muted">All models</span>}
               </div>
-              <dl className="grid grid-cols-2 gap-x-5 gap-y-2 text-sm sm:grid-cols-4 [&_dt]:text-xs [&_dt]:text-muted">
+              <dl className="grid grid-cols-2 gap-x-5 gap-y-2 text-sm sm:grid-cols-5 [&_dt]:text-xs [&_dt]:text-muted">
                 <div><dt>Requests</dt><dd>{num(s?.requests ?? 0)}</dd></div>
                 <div><dt>Errors</dt><dd>{num(s?.errors ?? 0)}</dd></div>
                 <div><dt>Tokens</dt><dd>{compact((s?.prompt_tokens ?? 0) + (s?.completion_tokens ?? 0))}</dd></div>
+                <div><dt>Neurons</dt><dd>{compact(Math.round(s?.neurons ?? 0))}</dd></div>
                 <div className="w-24"><dt>Last used</dt><dd>{ago(key.last_used_at)}</dd></div>
               </dl>
               <div className="flex gap-2">

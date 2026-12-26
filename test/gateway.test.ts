@@ -1,6 +1,6 @@
 import { applyD1Migrations, createExecutionContext, waitOnExecutionContext } from "cloudflare:test";
 import { env } from "cloudflare:workers";
-import { beforeAll, describe, expect, it, vi } from "vitest";
+import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import app from "../src/index";
 
 type Call = { model: string; input: any };
@@ -49,6 +49,19 @@ const createKey = async (extra: object = {}) =>
   (await request("/admin/api/keys", ADMIN, { name: "test", ...extra })).json() as { id: string; key: string };
 const chat = (key: string, model: string, extra: object = {}) =>
   request("/v1/chat/completions", key, { model, messages: [{ role: "user", content: "hey" }], ...extra });
+
+const PRICING = "| @cf/zai-org/glm-4.7-flash | $1 | 1,000,000 neurons per M input tokens <br> 2000000 neurons per M output tokens |";
+let outbound: (url: string) => Response;
+const offline = (url: string) => {
+  if (url.includes("/pricing/")) return new Response(PRICING);
+  throw new Error("offline");
+};
+
+beforeEach(() => {
+  vi.restoreAllMocks();
+  outbound = offline;
+  vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => outbound(String(input instanceof Request ? input.url : input)));
+});
 
 beforeAll(async () => {
   await applyD1Migrations(env.DB, (env as any).TEST_MIGRATIONS);
@@ -193,7 +206,7 @@ describe("gateway", () => {
       card("openai/gpt-5.5-pro", "OpenAIText Generation Responses only."),
       card("bria/painter", "BriaText-to-Image Good at Text Generation inside pictures."),
     ].join("\n\n");
-    const spy = vi.spyOn(globalThis, "fetch").mockImplementation(async () => new Response(page));
+    outbound = () => new Response(page);
     const live = (await request("/admin/api/models", ADMIN)).json();
     expect(live.live).toBe(true);
     expect(live.models).toEqual([
@@ -206,11 +219,38 @@ describe("gateway", () => {
     expect(ids).toContain("anthropic/claude-x");
     expect(ids).not.toContain("openai/gpt-5.5-pro");
 
-    spy.mockRejectedValue(new Error("offline"));
+    outbound = offline;
     const fallback = (await request("/admin/api/models", ADMIN)).json();
     expect(fallback.live).toBe(false);
     expect(fallback.models.length).toBeGreaterThan(0);
-    spy.mockRestore();
+  });
+
+  it("estimates neurons and reports account credit", async () => {
+    const real = AI.run;
+    AI.run = async () => ({ choices: [], usage: { prompt_tokens: 100, completion_tokens: 50 } }) as any;
+    const before = (await request("/admin/api/billing", ADMIN)).json();
+    const { id, key } = await createKey();
+    await chat(key, "fast");
+    AI.run = real;
+
+    const after = (await request("/admin/api/billing", ADMIN)).json();
+    expect(after.free.used - before.free.used).toBe(200);
+    expect(after.account).toEqual({ configured: false });
+    expect((await request(`/admin/api/usage?key=${id}`, ADMIN)).json().totals.neurons).toBe(200);
+
+    outbound = (url) =>
+      url.endsWith("/credit-balance")
+        ? Response.json({ success: true, errors: [], result: { balance: 1234 } })
+        : Response.json({ errors: [{ message: "token lacks analytics permission" }] });
+    Object.assign(env, { CF_ACCOUNT_ID: "acct", CF_API_TOKEN: "test" });
+    const configured = (await request("/admin/api/billing", ADMIN)).json().account;
+    Object.assign(env, { CF_ACCOUNT_ID: undefined, CF_API_TOKEN: undefined });
+    expect(configured.credits.data).toBe(12.34);
+    expect(configured.spend.error).toBe("token lacks analytics permission");
+
+    await request("/admin/api/users", ADMIN, { username: "billie", password: PASSWORD });
+    await env.DB.prepare("DELETE FROM rate_limits WHERE key_id = 'login:local'").run(); // an earlier test used up the attempts
+    expect((await request("/admin/api/billing", (await login("billie")).json().token)).status).toBe(403);
   });
 
   it("rejects malformed bodies", async () => {

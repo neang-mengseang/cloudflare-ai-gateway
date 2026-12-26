@@ -1,7 +1,7 @@
 import { Boxes, Download, KeyRound, LayoutDashboard, LockKeyhole, LogOut, Moon, RefreshCw, ScrollText, Sun, Users as UsersIcon } from "lucide-react";
 import { motion } from "motion/react";
 import { useCallback, useEffect, useState } from "react";
-import { api, type ApiKey, clearToken, getToken, type Catalog, type Range, Unauthorized, type Usage, type User } from "./api";
+import { api, type ApiKey, type Billing, clearToken, getToken, type Catalog, type Range, Unauthorized, type Usage, type User } from "./api";
 import { ChangePassword } from "./Account";
 import { DISCLAIMER, Login } from "./Login";
 import { Users } from "./pages/Users";
@@ -46,9 +46,11 @@ export function App() {
   const [version, setVersion] = useState(0);
   const [theme, toggleTheme] = useTheme();
   const [changing, setChanging] = useState(false);
+  const [billing, setBilling] = useState<Billing | null>(null);
 
   const signOut = useCallback(() => {
     clearToken();
+    setBilling(null);
     setSignedIn(false);
     setData(null);
     setKey("");
@@ -81,6 +83,11 @@ export function App() {
       .finally(() => !stale && setLoading(false));
     return () => { stale = true; };
   }, [signedIn, range, key, version, fail]);
+
+  const admin = data?.me.role === "admin";
+  useEffect(() => {
+    if (admin) api.billing().then(setBilling).catch(fail);
+  }, [admin, version, data?.usage, fail]);
 
   if (!signedIn) {
     return <Login notice={error} onSignedIn={() => { setError(""); setSignedIn(true); }} />;
@@ -151,7 +158,7 @@ export function App() {
         {error && <p role="alert" className="panel mb-4 border-bad p-3 text-sm text-bad">{error}</p>}
         {!data ? <p className="text-sm text-muted">{loading ? "Loading usage…" : "Nothing to show. Refresh to try again."}</p> : (
           <>
-            {shown === "overview" && <Overview usage={data.usage} keys={data.keys} onKey={setKey} />}
+            {shown === "overview" && <Overview usage={data.usage} keys={data.keys} billing={billing} onKey={setKey} />}
             {shown === "keys" && <Keys keys={data.keys} catalog={data.catalog} usage={data.all} onMonitor={monitor} onChanged={refresh} onError={fail} />}
             {shown === "requests" && <Requests key={`${range}${key}`} rows={data.usage.recent} />}
             {shown === "models" && <Models catalog={data.catalog} />}

@@ -1,6 +1,17 @@
 export type Stats = {
   requests: number; errors: number; rate_limited: number; prompt_tokens: number;
-  completion_tokens: number; avg_latency_ms: number; avg_ttft_ms: number | null;
+  completion_tokens: number; avg_latency_ms: number; avg_ttft_ms: number | null; neurons: number;
+};
+type Result<T> = { data: T | null; error: string | null };
+export type Billing = {
+  free: { limit: number; used: number; unestimated: number; resets_at: number };
+  account:
+    | { configured: false }
+    | {
+        configured: true;
+        credits: Result<number>;
+        spend: Result<{ total: number; models: { model: string; provider: string; requests: number; cost: number }[] }>;
+      };
 };
 export type RequestRow = {
   created_at: number; key_name: string | null; key_id: string; model: string; endpoint: string;
@@ -53,6 +64,7 @@ const params = (range: Range, key: string) => new URLSearchParams({ range, ...(k
 const post = (body: unknown): RequestInit => ({ method: "POST", body: JSON.stringify(body) });
 
 export const api = {
+  billing: () => json<Billing>("/billing"),
   status: () => json<{ needs_setup: boolean }>("/auth/status"),
   signIn: (mode: "setup" | "login", username: string, password: string) =>
     json<{ token: string }>(`/auth/${mode}`, post({ username, password })),

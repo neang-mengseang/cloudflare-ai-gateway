@@ -1,6 +1,7 @@
 /** Dashboard API, mounted at /admin/api. Everything except /auth needs a signed-in user. */
 import { Hono } from "hono";
 import { generateKey, sha256 } from "./auth";
+import { accountBilling, FREE_NEURONS_PER_DAY, startOfUtcDay } from "./billing";
 import { loadCatalog } from "./catalog";
 import { MODEL_ALIASES, resolveModel } from "./config";
 import { apiError } from "./errors";
@@ -77,13 +78,30 @@ function filters(query: (name: string) => string | undefined) {
 }
 
 const DETAIL = `r.created_at, k.name AS key_name, r.key_id, r.model, r.endpoint, r.status, r.streamed,
-  r.prompt_tokens, r.completion_tokens, r.latency_ms, r.ttft_ms, r.error
+  r.prompt_tokens, r.completion_tokens, r.latency_ms, r.ttft_ms, r.neurons, r.error
   FROM requests r LEFT JOIN api_keys k ON k.id = r.key_id`;
 
 /** Everything a key can be pointed at, for the model picker and catalogue. */
 admin.get("/models", async (c) => {
   const { models, live } = await loadCatalog();
   return c.json({ models, live, aliases: MODEL_ALIASES, fetched_at: Date.now() });
+});
+
+/** Free allowance, credit and spend are account-wide, so only admins see them. */
+admin.get("/billing", async (c) => {
+  if (c.get("user").role !== "admin") return apiError(403, "Only admins can see billing.", "permission_error");
+  const since = startOfUtcDay();
+  const today = await c.env.DB.prepare(
+    `SELECT COALESCE(SUM(neurons), 0) AS used,
+       COALESCE(SUM(neurons IS NULL AND status = 200 AND model LIKE '@cf/%'), 0) AS unestimated
+     FROM requests WHERE created_at >= ?`,
+  )
+    .bind(since)
+    .first<{ used: number; unestimated: number }>();
+  return c.json({
+    free: { limit: FREE_NEURONS_PER_DAY, used: today!.used, unestimated: today!.unestimated, resets_at: since + 24 * 60 * 60 * 1000 },
+    account: await accountBilling(c.env),
+  });
 });
 
 /** ?range=24h|7d|30d and optional ?key=<id> to look at a single API key. */
@@ -97,7 +115,8 @@ admin.get("/usage", async (c) => {
     COALESCE(SUM(r.prompt_tokens), 0) AS prompt_tokens,
     COALESCE(SUM(r.completion_tokens), 0) AS completion_tokens,
     CAST(COALESCE(AVG(r.latency_ms), 0) AS INTEGER) AS avg_latency_ms,
-    CAST(AVG(r.ttft_ms) AS INTEGER) AS avg_ttft_ms`;
+    CAST(AVG(r.ttft_ms) AS INTEGER) AS avg_ttft_ms,
+    COALESCE(SUM(r.neurons), 0) AS neurons`;
   const owner = scope(c.get("user"));
   const query = (sql: string) => c.env.DB.prepare(sql).bind(f.since, f.keyId, owner);
   const [totals, p95, series, models, keys, statuses, recent, flows] = await c.env.DB.batch([
@@ -141,7 +160,7 @@ admin.get("/export", async (c) => {
     .bind(f.since, f.keyId, scope(c.get("user")))
     .all<Record<string, unknown>>();
   const names = ["created_at", "key_name", "key_id", "model", "endpoint", "status", "streamed",
-    "prompt_tokens", "completion_tokens", "latency_ms", "ttft_ms", "error"];
+    "prompt_tokens", "completion_tokens", "neurons", "latency_ms", "ttft_ms", "error"];
   const rows = results.map((r) =>
     names.map((n) => csvCell(n === "created_at" ? new Date(r[n] as number).toISOString() : r[n])).join(","),
   );

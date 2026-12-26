@@ -1,6 +1,7 @@
 import { Boxes } from "lucide-react";
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import type { ApiKey, Usage } from "../api";
+import type { ApiKey, Billing, Usage } from "../api";
+import { BillingPanel } from "../BillingPanel";
 import { ModelName } from "../providers";
 import { RouteMap } from "../RouteMap";
 import { compact, Count, Empty, num, Table } from "../ui";
@@ -60,7 +61,7 @@ function Chart({ title, data, bars }: { title: string; data: object[]; bars: { k
   );
 }
 
-export function Overview({ usage, keys, onKey }: { usage: Usage; keys: ApiKey[]; onKey: (id: string) => void }) {
+export function Overview({ usage, keys, billing, onKey }: { usage: Usage; keys: ApiKey[]; billing: Billing | null; onKey: (id: string) => void }) {
   const t = usage.totals;
   const data = buckets(usage);
   const success = t.requests ? Math.round((1 - t.errors / t.requests) * 1000) : 0;
@@ -85,6 +86,8 @@ export function Overview({ usage, keys, onKey }: { usage: Usage; keys: ApiKey[];
         ))}
       </section>
 
+      {billing && <BillingPanel billing={billing} />}
+
       <section className="panel">
         <h2 className="p-4 font-semibold">Traffic routes</h2>
         <RouteMap flows={usage.flows} keys={keys} onKey={onKey} />
@@ -98,7 +101,7 @@ export function Overview({ usage, keys, onKey }: { usage: Usage; keys: ApiKey[];
       <section className="panel">
         <h2 className="p-4 font-semibold">Models</h2>
         {usage.models.length ? (
-          <Table head={["Model", "Requests", "Errors", "Tokens", "Avg latency"]}>
+          <Table head={["Model", "Requests", "Errors", "Tokens", "Neurons", "Avg latency"]}>
             {usage.models.map((m) => (
               <tr key={m.model}>
                 <td><ModelName model={m.model} /></td>
@@ -110,6 +113,7 @@ export function Overview({ usage, keys, onKey }: { usage: Usage; keys: ApiKey[];
                 </td>
                 <td className="tabular-nums">{num(m.errors)}</td>
                 <td className="tabular-nums">{num(m.prompt_tokens + m.completion_tokens)}</td>
+                <td className="tabular-nums">{m.model.startsWith("@cf/") ? num(Math.round(m.neurons)) : "—"}</td>
                 <td className="tabular-nums">{ms(m.avg_latency_ms)}</td>
               </tr>
             ))}

@@ -3,6 +3,7 @@ import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { cors } from "hono/cors";
 import { bearer, sha256 } from "./auth";
+import { estimateNeurons } from "./billing";
 import { loadCatalog } from "./catalog";
 import { MODEL_ALIASES, resolveModel } from "./config";
 import { apiError, BadRequest } from "./errors";
@@ -36,16 +37,17 @@ type Entry = {
   error?: string | null;
 };
 
-function record(env: Env, e: Entry) {
+async function record(env: Env, e: Entry) {
   const now = Date.now();
+  const neurons = await estimateNeurons(e.model, e.usage);
   return env.DB.prepare(
     `INSERT INTO requests (key_id, model, endpoint, status, prompt_tokens, completion_tokens,
-       latency_ms, ttft_ms, streamed, error, created_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       latency_ms, ttft_ms, streamed, error, created_at, neurons)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   )
     .bind(e.keyId, e.model.slice(0, 200), e.endpoint, e.status, e.usage?.prompt_tokens ?? null,
       e.usage?.completion_tokens ?? null, now - e.started, e.ttftMs ?? null, e.streamed ? 1 : 0,
-      e.error?.slice(0, 500) ?? null, now)
+      e.error?.slice(0, 500) ?? null, now, neurons)
     .run()
     .catch((error) => console.error(JSON.stringify({ message: "usage log failed", error: String(error) })));
 }

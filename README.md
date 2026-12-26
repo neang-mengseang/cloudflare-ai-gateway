@@ -11,6 +11,7 @@ An open-source, self-hosted, OpenAI-compatible AI gateway you can deploy to your
 - `/v1/chat/completions` (with streaming), `/v1/embeddings`, `/v1/models`
 - Model list read live from Cloudflare's catalog, grouped by provider
 - Your own API keys, stored only as SHA-256 hashes, with per-key rate limits and model restrictions
+- Workers AI free allowance meter, plus AI Gateway credit balance and spend (optional)
 - Dashboard: generate and revoke keys, and monitor each one over 24h, 7d or 30d
 - User accounts: the first one is the platform admin, who adds admins and members
 - Tracking: requests, success rate, rate-limit hits, status codes, prompt and completion tokens, average and p95 latency, time to first token, error messages, traffic chart, CSV export
@@ -112,6 +113,19 @@ External models need either [Unified Billing](https://developers.cloudflare.com/
 | `DEFAULT_RPM` | `wrangler.jsonc` | `60` |
 | `LOG_RETENTION_DAYS` | `wrangler.jsonc` | `90` |
 
+## Usage and billing tracking
+
+**Free allowance:** Workers AI includes 10,000 Neurons a day, resetting at 00:00 UTC. The gateway *estimates* Neurons from token counts and the [published rates](https://developers.cloudflare.com/workers-ai/platform/pricing/). It cannot see other apps on your account, and requests without token counts are not included.
+
+**Credits and spend (optional):** create a Cloudflare API token with *AI Gateway Read* and *Account Analytics Read*, then:
+
+```sh
+npx wrangler secret put CF_API_TOKEN
+npx wrangler secret put CF_ACCOUNT_ID
+```
+
+Only admins see these figures. Spend is Cloudflare's estimate for the whole account.
+
 ## Project layout
 
 | Path | Contents |
@@ -137,7 +151,7 @@ AI calls run on your Cloudflare account even in local development, so `npx wrang
 - Listed does not mean tested: some providers or models may need a request format the gateway does not translate.
 - Anthropic models: text only; tool calling is not translated yet.
 - Token counts are recorded only when the provider reports them.
-- No cost estimates; see the AI Gateway dashboard for spend.
+- No per-key dollar cost; per-key tracking covers tokens and estimated Neurons.
 - Usage logs never store prompts or responses, but provider error messages are kept. AI Gateway's own logging is on by default and does store prompts; change it in the Cloudflare dashboard.
 
 ## License
