@@ -28,11 +28,8 @@
   },
   "cloudflare": {
     "bindings": {
-      "ADMIN_TOKEN": {
-        "description": "Password for the admin dashboard. Use a long random string (at least 32 characters)."
-      },
       "DB": {
-        "description": "D1 database that stores hashed API keys and usage logs."
+        "description": "D1 database that stores users, hashed API keys and usage logs."
       }
     }
   },

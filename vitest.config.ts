@@ -9,7 +9,6 @@ export default defineConfig(async () => ({
       remoteBindings: false,
       miniflare: {
         bindings: {
-          ADMIN_TOKEN: "test-admin-token-0123456789",
           TEST_MIGRATIONS: await readD1Migrations("./migrations"),
         },
       },

@@ -1,4 +1,0 @@
-// Secrets are not listed in wrangler.jsonc, so `wrangler types` cannot generate them.
-interface Env {
-  ADMIN_TOKEN: string;
-}

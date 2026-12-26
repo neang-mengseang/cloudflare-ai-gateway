@@ -11,6 +11,7 @@ An open-source, self-hosted, OpenAI-compatible AI gateway you can deploy to your
 - `/v1/chat/completions` (with streaming), `/v1/embeddings`, `/v1/models`
 - Your own API keys, stored only as SHA-256 hashes, with per-key rate limits and model restrictions
 - Dashboard: generate and revoke keys, and monitor each one over 24h, 7d or 30d
+- User accounts: the first one is the platform admin, who adds admins and members
 - Tracking: requests, success rate, rate-limit hits, status codes, prompt and completion tokens, average and p95 latency, time to first token, error messages, traffic chart, CSV export
 - Rejected, failed and disconnected requests are logged too (not ones with an invalid key)
 - Model aliases (`fast`, `smart`, `gemma`, `embed`)
@@ -34,12 +35,17 @@ All data shown is made-up demo data.
 ### Request log
 ![Searchable request log with details](docs/screenshots/requests.png)
 
+### Users and first-run setup
+![User management](docs/screenshots/users.png)
+
+![Creating the platform admin](docs/screenshots/setup.png)
+
 ### Models
 ![Model catalogue with a ready-to-copy request](docs/screenshots/models.png)
 
 ## Deploy
 
-**One click:** use the button above, then enter a long random `ADMIN_TOKEN` when asked.
+**One click:** use the button above.
 
 **From the command line** (Node 22+):
 
@@ -48,10 +54,25 @@ npm install
 npx wrangler login
 npx wrangler d1 create cloudflare-ai-gateway   # add the printed database_id to wrangler.jsonc
 npm run deploy
-npx wrangler secret put ADMIN_TOKEN            # 16+ characters
 ```
 
-Open your Worker URL, sign in with the admin token and create an API key.
+**Then open your Worker URL straight away and register.** The first account created becomes the platform admin, so until you do, anyone who finds the URL can claim it.
+
+### Users
+
+| Role | Can do |
+|---|---|
+| Platform admin | Everything an admin can; cannot be disabled or demoted |
+| Admin | All keys and usage, and manage users |
+| Member | Own keys and usage only, rate limit capped at `DEFAULT_RPM` |
+
+Members can still create keys that use paid models.
+
+Forgot the platform admin password? This removes all accounts so you can register again (keys keep working):
+
+```sh
+npx wrangler d1 execute DB --remote --command "DELETE FROM users; DELETE FROM sessions;"
+```
 
 ## Use
 
@@ -84,7 +105,6 @@ External models need either [Unified Billing](https://developers.cloudflare.com/
 
 | Setting | Where | Default |
 |---|---|---|
-| `ADMIN_TOKEN` | secret | none (dashboard disabled until set) |
 | `AI_GATEWAY_ID` | `wrangler.jsonc` | `default` |
 | `DEFAULT_RPM` | `wrangler.jsonc` | `60` |
 | `LOG_RETENTION_DAYS` | `wrangler.jsonc` | `90` |
@@ -102,7 +122,6 @@ Provider logos come from [LobeHub Icons](https://github.com/lobehub/lobe-icons).
 ## Local development
 
 ```sh
-cp .dev.vars.example .dev.vars   # then edit ADMIN_TOKEN
 npm run dev        # build the dashboard and start the Worker
 npm run dev:web    # optional, second terminal: dashboard with hot reload
 ```

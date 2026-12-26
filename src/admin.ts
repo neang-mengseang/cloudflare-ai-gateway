@@ -1,28 +1,29 @@
-/** Dashboard API, mounted at /admin/api. Protected by the ADMIN_TOKEN secret. */
+/** Dashboard API, mounted at /admin/api. Everything except /auth needs a signed-in user. */
 import { Hono } from "hono";
-import { bearer, generateKey, safeEqual, sha256 } from "./auth";
+import { generateKey, sha256 } from "./auth";
 import { EXTERNAL_MODELS, MODEL_ALIASES, resolveModel } from "./config";
 import { apiError } from "./errors";
+import { accountRoutes, type AdminApp, authRoutes, requireUser, type User, userRoutes } from "./users";
 
-export const admin = new Hono<{ Bindings: Env }>();
+export const admin = new Hono<AdminApp>();
 
-admin.use("*", async (c, next) => {
-  if (!c.env.ADMIN_TOKEN || c.env.ADMIN_TOKEN.length < 16) {
-    return apiError(503, "Set the ADMIN_TOKEN secret (16+ characters) to enable the dashboard.", "configuration_error");
-  }
-  const token = bearer(c.req.header("authorization"));
-  if (!token || !(await safeEqual(token, c.env.ADMIN_TOKEN))) {
-    return apiError(401, "Invalid admin token", "authentication_error");
-  }
-  await next();
-});
+admin.route("/auth", authRoutes);
+admin.use("*", requireUser);
+admin.route("/", accountRoutes);
+admin.route("/users", userRoutes);
+
+/** NULL for admins (see everything), otherwise the member's own ID. */
+const scope = (user: User) => (user.role === "admin" ? null : user.id);
 
 admin.get("/keys", async (c) => {
   const { results } = await c.env.DB.prepare(
     `SELECT id, name, key_preview, rpm, allowed_models, created_at, revoked_at,
-       (SELECT MAX(created_at) FROM requests WHERE key_id = api_keys.id) AS last_used_at
-     FROM api_keys ORDER BY created_at DESC`,
-  ).all<{ allowed_models: string }>();
+       (SELECT MAX(created_at) FROM requests WHERE key_id = api_keys.id) AS last_used_at,
+       (SELECT username FROM users WHERE id = api_keys.owner_id) AS owner
+     FROM api_keys WHERE ?1 IS NULL OR owner_id = ?1 ORDER BY created_at DESC`,
+  )
+    .bind(scope(c.get("user")))
+    .all<{ allowed_models: string }>();
   return c.json({ keys: results.map((k) => ({ ...k, allowed_models: JSON.parse(k.allowed_models) })) });
 });
 
@@ -39,20 +40,25 @@ admin.post("/keys", async (c) => {
     return apiError(400, "'allowed_models' must be an array of strings.");
   }
 
+  const user = c.get("user");
+  if (user.role !== "admin" && rpm > Number(c.env.DEFAULT_RPM)) {
+    return apiError(400, `Members can set at most ${c.env.DEFAULT_RPM} requests per minute.`);
+  }
+
   const key = generateKey();
   const id = crypto.randomUUID();
   await c.env.DB.prepare(
-    "INSERT INTO api_keys (id, name, key_hash, key_preview, rpm, allowed_models, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+    "INSERT INTO api_keys (id, name, key_hash, key_preview, rpm, allowed_models, created_at, owner_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
   )
-    .bind(id, name, await sha256(key), `${key.slice(0, 8)}…${key.slice(-4)}`, rpm, JSON.stringify(models.map(resolveModel)), Date.now())
+    .bind(id, name, await sha256(key), `${key.slice(0, 8)}…${key.slice(-4)}`, rpm, JSON.stringify(models.map(resolveModel)), Date.now(), user.id)
     .run();
   // The plaintext key is returned here only; the database keeps its hash.
   return c.json({ id, key }, 201);
 });
 
 admin.delete("/keys/:id", async (c) => {
-  const { meta } = await c.env.DB.prepare("UPDATE api_keys SET revoked_at = ? WHERE id = ? AND revoked_at IS NULL")
-    .bind(Date.now(), c.req.param("id"))
+  const { meta } = await c.env.DB.prepare("UPDATE api_keys SET revoked_at = ?1 WHERE id = ?2 AND revoked_at IS NULL AND (?3 IS NULL OR owner_id = ?3)")
+    .bind(Date.now(), c.req.param("id"), scope(c.get("user")))
     .run();
   return meta.changes ? c.body(null, 204) : apiError(404, "Key not found");
 });
@@ -60,7 +66,8 @@ admin.delete("/keys/:id", async (c) => {
 const RANGES: Record<string, number> = { "24h": 1, "7d": 7, "30d": 30 };
 
 const DAY = 24 * 60 * 60 * 1000;
-const WHERE = "r.created_at > ?1 AND (?2 IS NULL OR r.key_id = ?2)";
+const WHERE = `r.created_at > ?1 AND (?2 IS NULL OR r.key_id = ?2)
+  AND (?3 IS NULL OR r.key_id IN (SELECT id FROM api_keys WHERE owner_id = ?3))`;
 
 function filters(query: (name: string) => string | undefined) {
   const days = RANGES[query("range") ?? "24h"];
@@ -94,7 +101,8 @@ admin.get("/usage", async (c) => {
     COALESCE(SUM(r.completion_tokens), 0) AS completion_tokens,
     CAST(COALESCE(AVG(r.latency_ms), 0) AS INTEGER) AS avg_latency_ms,
     CAST(AVG(r.ttft_ms) AS INTEGER) AS avg_ttft_ms`;
-  const query = (sql: string) => c.env.DB.prepare(sql).bind(f.since, f.keyId);
+  const owner = scope(c.get("user"));
+  const query = (sql: string) => c.env.DB.prepare(sql).bind(f.since, f.keyId, owner);
   const [totals, p95, series, models, keys, statuses, recent, flows] = await c.env.DB.batch([
     query(`SELECT ${columns} FROM requests r WHERE ${WHERE}`),
     query(`SELECT r.latency_ms AS value FROM requests r WHERE ${WHERE} ORDER BY r.latency_ms
@@ -133,7 +141,7 @@ admin.get("/export", async (c) => {
   const f = filters((name) => c.req.query(name));
   if (!f) return apiError(400, "'range' must be 24h, 7d or 30d.");
   const { results } = await c.env.DB.prepare(`SELECT ${DETAIL} WHERE ${WHERE} ORDER BY r.id DESC LIMIT 10000`)
-    .bind(f.since, f.keyId)
+    .bind(f.since, f.keyId, scope(c.get("user")))
     .all<Record<string, unknown>>();
   const names = ["created_at", "key_name", "key_id", "model", "endpoint", "status", "streamed",
     "prompt_tokens", "completion_tokens", "latency_ms", "ttft_ms", "error"];

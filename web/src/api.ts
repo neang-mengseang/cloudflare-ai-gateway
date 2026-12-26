@@ -20,12 +20,15 @@ export type Usage = {
 };
 export type ApiKey = {
   id: string; name: string; key_preview: string; rpm: number; allowed_models: string[];
-  created_at: number; revoked_at: number | null; last_used_at: number | null;
+  created_at: number; revoked_at: number | null; last_used_at: number | null; owner: string | null;
 };
+export type Role = "admin" | "member";
+export type User = { id: string; username: string; role: Role; is_owner: number };
+export type ManagedUser = User & { created_at: number; disabled_at: number | null; active_keys: number };
 export type Model = { id: string; alias: string | null };
 export type Range = "24h" | "7d" | "30d";
 
-const STORAGE = "admin-token";
+const STORAGE = "session";
 export const getToken = () => sessionStorage.getItem(STORAGE);
 export const setToken = (token: string) => sessionStorage.setItem(STORAGE, token);
 export const clearToken = () => sessionStorage.removeItem(STORAGE);
@@ -35,7 +38,7 @@ export class Unauthorized extends Error {}
 async function send(path: string, init: RequestInit = {}) {
   const response = await fetch(`/admin/api${path}`, {
     ...init,
-    headers: { authorization: `Bearer ${getToken()}`, "content-type": "application/json" },
+    headers: { ...(getToken() && { authorization: `Bearer ${getToken()}` }), "content-type": "application/json" },
   });
   if (response.ok) return response;
   const body = (await response.json().catch(() => null)) as { error?: { message: string } } | null;
@@ -46,7 +49,20 @@ async function send(path: string, init: RequestInit = {}) {
 const json = <T,>(path: string, init?: RequestInit) => send(path, init).then((r) => r.json() as Promise<T>);
 const params = (range: Range, key: string) => new URLSearchParams({ range, ...(key && { key }) });
 
+const post = (body: unknown): RequestInit => ({ method: "POST", body: JSON.stringify(body) });
+
 export const api = {
+  status: () => json<{ needs_setup: boolean }>("/auth/status"),
+  signIn: (mode: "setup" | "login", username: string, password: string) =>
+    json<{ token: string }>(`/auth/${mode}`, post({ username, password })),
+  me: () => json<{ user: User }>("/me").then((d) => d.user),
+  logout: () => send("/logout", { method: "POST" }),
+  changePassword: (current_password: string, new_password: string) =>
+    json<{ token: string }>("/password", post({ current_password, new_password })),
+  users: () => json<{ users: ManagedUser[] }>("/users").then((d) => d.users),
+  createUser: (input: { username: string; password: string; role: Role }) => send("/users", post(input)),
+  updateUser: (id: string, input: { role?: Role; disabled?: boolean; password?: string }) =>
+    send(`/users/${id}`, { method: "PATCH", body: JSON.stringify(input) }),
   keys: () => json<{ keys: ApiKey[] }>("/keys").then((d) => d.keys),
   models: () => json<{ models: Model[] }>("/models").then((d) => d.models),
   usage: (range: Range, key = "") => json<Usage>(`/usage?${params(range, key)}`),

@@ -56,7 +56,8 @@ api.use("*", async (c, next) => {
   const started = Date.now();
   const token = bearer(c.req.header("authorization"));
   const key = token
-    ? await c.env.DB.prepare("SELECT id, rpm, allowed_models FROM api_keys WHERE key_hash = ? AND revoked_at IS NULL")
+    ? await c.env.DB.prepare(`SELECT k.id, k.rpm, k.allowed_models FROM api_keys k LEFT JOIN users u ON u.id = k.owner_id
+         WHERE k.key_hash = ? AND k.revoked_at IS NULL AND u.disabled_at IS NULL`)
         .bind(await sha256(token))
         .first<ApiKey>()
     : null;

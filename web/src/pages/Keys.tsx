@@ -97,6 +97,7 @@ export function Keys({ keys, models, usage, onMonitor, onChanged, onError }: Pro
                 <div>
                   <p className="font-semibold">{key.name}{key.revoked_at && <span className="ml-2 text-xs font-medium text-bad">Revoked</span>}</p>
                   <p className="font-mono text-xs text-muted">{key.key_preview}</p>
+                  {key.owner && <p className="text-xs text-muted">by {key.owner}</p>}
                 </div>
               </div>
               <div className="flex w-28 -space-x-1.5">

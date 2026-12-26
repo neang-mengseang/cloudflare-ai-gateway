@@ -44,7 +44,7 @@ async function request(path: string, token?: string, body?: unknown, method = bo
   return { status: response.status, text, json: () => JSON.parse(text) };
 }
 
-const ADMIN = "test-admin-token-0123456789";
+let ADMIN = "";
 const createKey = async (extra: object = {}) =>
   (await request("/admin/api/keys", ADMIN, { name: "test", ...extra })).json() as { id: string; key: string };
 const chat = (key: string, model: string, extra: object = {}) =>
@@ -52,10 +52,56 @@ const chat = (key: string, model: string, extra: object = {}) =>
 
 beforeAll(async () => {
   await applyD1Migrations(env.DB, (env as any).TEST_MIGRATIONS);
+  ADMIN = (await request("/admin/api/auth/setup", undefined, { username: "owner", password: PASSWORD })).json().token;
+});
+
+const PASSWORD = "correct-horse-battery";
+const login = (username: string, password = PASSWORD) => request("/admin/api/auth/login", undefined, { username, password });
+
+describe("accounts", () => {
+  it("allows setup only for the first user", async () => {
+    expect((await request("/admin/api/auth/status")).json()).toEqual({ needs_setup: false });
+    const again = await request("/admin/api/auth/setup", undefined, { username: "intruder", password: PASSWORD });
+    expect(again.status).toBe(403);
+    expect((await request("/admin/api/me", ADMIN)).json().user).toMatchObject({ username: "owner", role: "admin", is_owner: 1 });
+  });
+
+  it("limits members to their own keys and protects the owner", async () => {
+    expect((await request("/admin/api/users", ADMIN, { username: "mia", password: PASSWORD })).status).toBe(201);
+    const member = (await login("mia")).json().token;
+    const mine = (await request("/admin/api/keys", member, { name: "mine" })).json();
+    const theirs = await createKey();
+    await chat(theirs.key, "fast");
+
+    expect((await request("/admin/api/keys", member)).json().keys.map((k: any) => k.name)).toEqual(["mine"]);
+    expect((await request(`/admin/api/usage?key=${theirs.id}`, member)).json().totals.requests).toBe(0);
+    expect((await request(`/admin/api/keys/${theirs.id}`, member, undefined, "DELETE")).status).toBe(404);
+    expect((await request("/admin/api/users", member)).status).toBe(403);
+    expect((await request("/admin/api/keys", member, { name: "big", rpm: 9999 })).status).toBe(400);
+
+    const users = (await request("/admin/api/users", ADMIN)).json().users;
+    const id = (name: string) => users.find((u: any) => u.username === name).id;
+    expect((await request(`/admin/api/users/${id("owner")}`, ADMIN, { disabled: true }, "PATCH")).status).toBe(403);
+    expect((await request(`/admin/api/users/${id("mia")}`, ADMIN, { disabled: true }, "PATCH")).status).toBe(204);
+    expect((await request("/admin/api/me", member)).status).toBe(401);
+    expect((await chat(mine.key, "fast")).status).toBe(401);
+    expect((await login("mia")).status).toBe(401);
+  });
+
+  it("changes a password, ends old sessions and throttles guessing", async () => {
+    await request("/admin/api/users", ADMIN, { username: "sam", password: PASSWORD });
+    const old = (await login("sam")).json().token;
+    const changed = await request("/admin/api/password", old, { current_password: PASSWORD, new_password: "another-long-one" });
+    expect(changed.status).toBe(200);
+    expect((await request("/admin/api/me", old)).status).toBe(401);
+    let status = 0;
+    for (let i = 0; i < 12; i++) status = (await login("sam", "wrong-password")).status;
+    expect(status).toBe(429);
+  });
 });
 
 describe("auth", () => {
-  it("rejects bad admin and API tokens", async () => {
+  it("rejects bad session and API tokens", async () => {
     expect((await request("/admin/api/keys", "wrong")).status).toBe(401);
     expect((await request("/v1/models")).status).toBe(401);
     expect((await chat("cag_nope", "fast")).status).toBe(401);

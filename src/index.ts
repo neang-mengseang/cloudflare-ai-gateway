@@ -20,6 +20,7 @@ export default {
   /** Daily cron: drop request logs older than the retention period. */
   async scheduled(_event: ScheduledController, env: Env) {
     const days = Number(env.LOG_RETENTION_DAYS) || 90;
+    await env.DB.prepare("DELETE FROM sessions WHERE expires_at < ?").bind(Date.now()).run();
     await env.DB.prepare("DELETE FROM requests WHERE created_at < ?")
       .bind(Date.now() - days * 24 * 60 * 60 * 1000)
       .run();
