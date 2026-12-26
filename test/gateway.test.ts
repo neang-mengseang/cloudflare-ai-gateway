@@ -1,6 +1,6 @@
 import { applyD1Migrations, createExecutionContext, waitOnExecutionContext } from "cloudflare:test";
 import { env } from "cloudflare:workers";
-import { beforeAll, describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it, vi } from "vitest";
 import app from "../src/index";
 
 type Call = { model: string; input: any };
@@ -183,6 +183,34 @@ describe("gateway", () => {
     expect(usage.series.reduce((n: number, p: any) => n + p.requests, 0)).toBe(4);
     const csv = await request(`/admin/api/export?key=${id}`, ADMIN);
     expect(csv.text.split("\n")).toHaveLength(5);
+  });
+
+  it("lists models live from the catalog, with a fallback", async () => {
+    const card = (id: string, text: string) => `[![logo](x.svg)<h3>${id}</h3>${text}](https://developers.cloudflare.com/ai/models/${id}/)`;
+    const page = [
+      card("anthropic/claude-x", "AnthropicText Generation Chat model."),
+      card("@cf/baai/bge-m3", "BAAIText Embeddings Embeds."),
+      card("openai/gpt-5.5-pro", "OpenAIText Generation Responses only."),
+      card("bria/painter", "BriaText-to-Image Good at Text Generation inside pictures."),
+    ].join("\n\n");
+    const spy = vi.spyOn(globalThis, "fetch").mockImplementation(async () => new Response(page));
+    const live = (await request("/admin/api/models", ADMIN)).json();
+    expect(live.live).toBe(true);
+    expect(live.models).toEqual([
+      { id: "@cf/baai/bge-m3", task: "embedding", supported: true },
+      { id: "anthropic/claude-x", task: "chat", supported: true },
+      { id: "openai/gpt-5.5-pro", task: "chat", supported: false },
+    ]);
+    const { key } = await createKey();
+    const ids = (await request("/v1/models", key)).json().data.map((m: any) => m.id);
+    expect(ids).toContain("anthropic/claude-x");
+    expect(ids).not.toContain("openai/gpt-5.5-pro");
+
+    spy.mockRejectedValue(new Error("offline"));
+    const fallback = (await request("/admin/api/models", ADMIN)).json();
+    expect(fallback.live).toBe(false);
+    expect(fallback.models.length).toBeGreaterThan(0);
+    spy.mockRestore();
   });
 
   it("rejects malformed bodies", async () => {

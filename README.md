@@ -9,6 +9,7 @@ An open-source, self-hosted, OpenAI-compatible AI gateway you can deploy to your
 ## Features
 
 - `/v1/chat/completions` (with streaming), `/v1/embeddings`, `/v1/models`
+- Model list read live from Cloudflare's catalog, grouped by provider
 - Your own API keys, stored only as SHA-256 hashes, with per-key rate limits and model restrictions
 - Dashboard: generate and revoke keys, and monitor each one over 24h, 7d or 30d
 - User accounts: the first one is the platform admin, who adds admins and members
@@ -24,10 +25,12 @@ All data shown is made-up demo data.
 ### Overview: live traffic routes, charts and per-model usage
 ![Overview](docs/screenshots/overview.png)
 
-### Dark mode
-![Overview in dark mode](docs/screenshots/overview-dark.png)
+### Light mode
+![Overview in light mode](docs/screenshots/overview-light.png)
 
 ### API keys
+![First visit with no keys yet](docs/screenshots/empty-keys.png)
+
 ![API keys with usage for each](docs/screenshots/api-keys.png)
 
 ![Create a key and pick its allowed models](docs/screenshots/create-key.png)
@@ -95,7 +98,7 @@ const client = new OpenAI({ baseURL: "https://YOUR-WORKER.workers.dev/v1", apiKe
 |---|---|
 | `fast`, `smart`, `gemma`, `embed` | Workers AI (aliases in `src/config.ts`) |
 | `@cf/...` | Workers AI |
-| `openai/...`, `anthropic/...`, `google/...` | That provider, through AI Gateway |
+| `provider/model`, such as `openai/...` or `anthropic/...` | That provider, through AI Gateway |
 
 External models need either [Unified Billing](https://developers.cloudflare.com/ai-gateway/features/unified-billing/) credits or your provider key stored in the gateway (BYOK, alias `default`). Provider keys never go into this Worker.
 
@@ -130,6 +133,8 @@ AI calls run on your Cloudflare account even in local development, so `npx wrang
 
 ## Limitations
 
+- The model list comes from the [public catalog page](https://developers.cloudflare.com/ai/models/), which is documentation and not an API. If its format changes, the dashboard shows a short built-in list.
+- Listed does not mean tested: some providers or models may need a request format the gateway does not translate.
 - Anthropic models: text only; tool calling is not translated yet.
 - Token counts are recorded only when the provider reports them.
 - No cost estimates; see the AI Gateway dashboard for spend.

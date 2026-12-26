@@ -3,7 +3,8 @@ import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { cors } from "hono/cors";
 import { bearer, sha256 } from "./auth";
-import { EXTERNAL_MODELS, MODEL_ALIASES, resolveModel } from "./config";
+import { loadCatalog } from "./catalog";
+import { MODEL_ALIASES, resolveModel } from "./config";
 import { apiError, BadRequest } from "./errors";
 import { buildInput, type Json, readUsage, toCompletion, toOpenAIStream, type StreamResult, type Usage } from "./providers";
 
@@ -98,9 +99,10 @@ api.use("*", async (c, next) => {
   }
 });
 
-api.get("/models", (c) => {
+api.get("/models", async (c) => {
   const allowed: string[] = JSON.parse(c.get("key").allowed_models);
-  const ids = [...Object.keys(MODEL_ALIASES), ...Object.values(MODEL_ALIASES), ...EXTERNAL_MODELS].filter(
+  const { models } = await loadCatalog();
+  const ids = [...Object.keys(MODEL_ALIASES), ...models.filter((m) => m.supported).map((m) => m.id)].filter(
     (id) => !allowed.length || allowed.includes(resolveModel(id)),
   );
   return c.json({ object: "list", data: ids.map((id) => ({ id, object: "model", owned_by: "gateway" })) });

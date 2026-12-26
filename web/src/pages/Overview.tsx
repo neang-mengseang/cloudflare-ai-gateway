@@ -1,3 +1,4 @@
+import { Boxes } from "lucide-react";
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import type { ApiKey, Usage } from "../api";
 import { ModelName } from "../providers";
@@ -113,7 +114,7 @@ export function Overview({ usage, keys, onKey }: { usage: Usage; keys: ApiKey[];
               </tr>
             ))}
           </Table>
-        ) : <Empty>Models appear here after their first request.</Empty>}
+        ) : <Empty icon={Boxes} title="No models used yet">Each model shows up here after its first request, with its errors, tokens and latency.</Empty>}
       </section>
     </div>
   );

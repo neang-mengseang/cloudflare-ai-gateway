@@ -13,16 +13,26 @@ import mistral from "@lobehub/icons-static-svg/icons/mistral-color.svg";
 import openai from "@lobehub/icons-static-svg/icons/openai.svg";
 import qwen from "@lobehub/icons-static-svg/icons/qwen-color.svg";
 import zai from "@lobehub/icons-static-svg/icons/zai.svg";
+import cloudflare from "@lobehub/icons-static-svg/icons/cloudflare-color.svg";
+import fireworks from "@lobehub/icons-static-svg/icons/fireworks-color.svg";
+import minimax from "@lobehub/icons-static-svg/icons/minimax-color.svg";
+import moonshot from "@lobehub/icons-static-svg/icons/moonshot.svg";
+import xai from "@lobehub/icons-static-svg/icons/xai.svg";
 import { Boxes } from "lucide-react";
 
 export type Provider = { name: string; logo?: string };
 
 const PROVIDERS: [RegExp, Provider][] = [
   [/claude|^anthropic\//, { name: "Anthropic", logo: anthropic }],
-  [/gemini/, { name: "Gemini", logo: gemini }],
+  [/gemini/, { name: "Google", logo: gemini }],
   [/gemma|^google\/|^@cf\/google\//, { name: "Google", logo: google }],
   [/^openai\/|\/openai\/|gpt-/, { name: "OpenAI", logo: openai }],
-  [/zai-org|glm/, { name: "Z.ai", logo: zai }],
+  [/grok|^xai\//, { name: "xAI", logo: xai }],
+  [/minimax/, { name: "MiniMax", logo: minimax }],
+  [/moonshot|kimi/, { name: "Moonshot AI", logo: moonshot }],
+  [/fireworks/, { name: "Fireworks", logo: fireworks }],
+  [/^@cf\/cloudflare\//, { name: "Cloudflare", logo: cloudflare }],
+  [/z-ai|zai-org|glm/, { name: "Z.ai", logo: zai }],
   [/baai|bge/, { name: "BAAI", logo: baai }],
   [/llama|^@cf\/meta/, { name: "Meta", logo: meta }],
   [/mistral/, { name: "Mistral", logo: mistral }],
@@ -31,8 +41,13 @@ const PROVIDERS: [RegExp, Provider][] = [
   [/granite|ibm/, { name: "IBM", logo: ibm }],
 ];
 
-export const providerOf = (model: string): Provider =>
-  PROVIDERS.find(([pattern]) => pattern.test(model))?.[1] ?? { name: "Other" };
+export function providerOf(model: string): Provider {
+  const known = PROVIDERS.find(([pattern]) => pattern.test(model))?.[1];
+  if (known) return known;
+  // Fall back to the author segment of the ID, so new providers still group correctly.
+  const author = model.split("/")[model.startsWith("@cf/") ? 1 : 0];
+  return { name: author ? author[0].toUpperCase() + author.slice(1) : "Other" };
+}
 
 export const hostOf = (model: string) => (model.startsWith("@cf/") ? "Workers AI" : "AI Gateway");
 

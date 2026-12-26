@@ -1,4 +1,4 @@
-import { ChevronDown, CircleAlert, CircleCheck, Radio } from "lucide-react";
+import { ChevronDown, CircleAlert, CircleCheck, Radio, ScrollText, SearchX } from "lucide-react";
 import { Fragment, useState } from "react";
 import type { RequestRow } from "../api";
 import { ModelName } from "../providers";
@@ -25,7 +25,13 @@ export function Requests({ rows }: { rows: RequestRow[] }) {
         <label className="flex items-center gap-2 text-sm"><input type="checkbox" className="accent-accent" checked={failedOnly} onChange={(e) => setFailedOnly(e.target.checked)} />Failed only</label>
         <p className="ml-auto text-xs text-muted">{shown.length} of the latest {rows.length}</p>
       </div>
-      {!shown.length ? <Empty>No requests match. Change the search or the time range.</Empty> : (
+      {!shown.length ? (
+        rows.length
+          ? <Empty icon={SearchX} title="No requests match">Change the search or turn off “Failed only”.</Empty>
+          : <Empty icon={ScrollText} title="No requests in this range" action={<a href="#models" className="btn">See an example request</a>}>
+              Calls made with your keys are listed here, including failed and rate-limited ones.
+            </Empty>
+      ) : (
         <Table head={["Time", "Model", "Key", "Status", "Tokens in / out", "Latency", ""]}>
           {shown.map((r, i) => (
             <Fragment key={`${r.created_at}-${i}`}>

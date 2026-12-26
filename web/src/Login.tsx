@@ -32,7 +32,7 @@ export function Login({ notice, onSignedIn }: { notice: string; onSignedIn: () =
   return (
     <main className="grid min-h-screen place-items-center bg-rail p-4">
       <motion.form initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} className="panel w-full max-w-sm space-y-4 p-7" onSubmit={submit}>
-        <img src="/favicon.svg" alt="" className="size-11" />
+        <img src="/favicon.svg" alt="" className="rounded-lg ring-1 ring-white/20 size-11" />
         <div>
           <h1 className="text-xl font-semibold">{setup ? "Create the platform admin" : "Cloudflare AI Gateway"}</h1>
           <p className="mt-1 text-xs text-muted">{setup ? "This first account controls the gateway and its users." : DISCLAIMER}</p>

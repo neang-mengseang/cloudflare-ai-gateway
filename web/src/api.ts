@@ -25,7 +25,8 @@ export type ApiKey = {
 export type Role = "admin" | "member";
 export type User = { id: string; username: string; role: Role; is_owner: number };
 export type ManagedUser = User & { created_at: number; disabled_at: number | null; active_keys: number };
-export type Model = { id: string; alias: string | null };
+export type Model = { id: string; task: "chat" | "embedding"; supported: boolean };
+export type Catalog = { models: Model[]; live: boolean; aliases: Record<string, string>; fetched_at: number };
 export type Range = "24h" | "7d" | "30d";
 
 const STORAGE = "session";
@@ -64,7 +65,7 @@ export const api = {
   updateUser: (id: string, input: { role?: Role; disabled?: boolean; password?: string }) =>
     send(`/users/${id}`, { method: "PATCH", body: JSON.stringify(input) }),
   keys: () => json<{ keys: ApiKey[] }>("/keys").then((d) => d.keys),
-  models: () => json<{ models: Model[] }>("/models").then((d) => d.models),
+  models: () => json<Catalog>("/models"),
   usage: (range: Range, key = "") => json<Usage>(`/usage?${params(range, key)}`),
   createKey: (input: { name: string; rpm?: number; allowed_models: string[] }) =>
     json<{ id: string; key: string }>("/keys", { method: "POST", body: JSON.stringify(input) }),

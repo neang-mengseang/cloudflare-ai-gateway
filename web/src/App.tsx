@@ -1,7 +1,7 @@
 import { Boxes, Download, KeyRound, LayoutDashboard, LockKeyhole, LogOut, Moon, RefreshCw, ScrollText, Sun, Users as UsersIcon } from "lucide-react";
 import { motion } from "motion/react";
 import { useCallback, useEffect, useState } from "react";
-import { api, type ApiKey, clearToken, getToken, type Model, type Range, Unauthorized, type Usage, type User } from "./api";
+import { api, type ApiKey, clearToken, getToken, type Catalog, type Range, Unauthorized, type Usage, type User } from "./api";
 import { ChangePassword } from "./Account";
 import { DISCLAIMER, Login } from "./Login";
 import { Users } from "./pages/Users";
@@ -33,7 +33,7 @@ function useTheme() {
   return [theme, () => setTheme(theme === "dark" ? "light" : "dark")] as const;
 }
 
-type Data = { usage: Usage; all: Usage; keys: ApiKey[]; models: Model[]; me: User };
+type Data = { usage: Usage; all: Usage; keys: ApiKey[]; catalog: Catalog; me: User };
 
 export function App() {
   const [signedIn, setSignedIn] = useState(() => !!getToken());
@@ -72,9 +72,9 @@ export function App() {
     setLoading(true);
     const all = api.usage(range);
     Promise.all([all, key ? api.usage(range, key) : all, api.keys(), api.models(), api.me()])
-      .then(([all, usage, keys, models, me]) => {
+      .then(([all, usage, keys, catalog, me]) => {
         if (stale) return;
-        setData({ all, usage, keys, models, me });
+        setData({ all, usage, keys, catalog, me });
         setError("");
       })
       .catch((cause) => !stale && fail(cause))
@@ -100,7 +100,7 @@ export function App() {
       <aside className="bg-rail text-white">
         <div className="flex flex-col gap-6 p-4 md:sticky md:top-0 md:h-screen">
         <p className="flex items-center gap-2.5 font-semibold leading-tight">
-          <img src="/favicon.svg" alt="" className="size-8" />Cloudflare<br />AI Gateway
+          <img src="/favicon.svg" alt="" className="rounded-lg ring-1 ring-white/20 size-8" />Cloudflare<br />AI Gateway
         </p>
         <nav className="grid grid-flow-col auto-cols-fr gap-1 md:flex md:flex-col">
           {pages.map(([id, { title, icon: Icon }]) => (
@@ -137,7 +137,7 @@ export function App() {
               <div className="flex rounded-lg border border-line bg-panel p-0.5" role="group" aria-label="Time range">
                 {(["24h", "7d", "30d"] as const).map((r) => (
                   <button key={r} type="button" onClick={() => setRange(r)} aria-pressed={range === r}
-                    className="rounded-md px-3 py-1.5 text-sm text-muted aria-pressed:bg-accent aria-pressed:text-white">{r}</button>
+                    className="rounded-md px-3 py-1.5 text-sm text-muted aria-pressed:bg-accent aria-pressed:text-on-accent">{r}</button>
                 ))}
               </div>
               <button type="button" className="btn" onClick={() => api.exportCsv(range, key).catch(fail)}><Download size={15} />Export CSV</button>
@@ -152,9 +152,9 @@ export function App() {
         {!data ? <p className="text-sm text-muted">{loading ? "Loading usage…" : "Nothing to show. Refresh to try again."}</p> : (
           <>
             {shown === "overview" && <Overview usage={data.usage} keys={data.keys} onKey={setKey} />}
-            {shown === "keys" && <Keys keys={data.keys} models={data.models} usage={data.all} onMonitor={monitor} onChanged={refresh} onError={fail} />}
+            {shown === "keys" && <Keys keys={data.keys} catalog={data.catalog} usage={data.all} onMonitor={monitor} onChanged={refresh} onError={fail} />}
             {shown === "requests" && <Requests key={`${range}${key}`} rows={data.usage.recent} />}
-            {shown === "models" && <Models models={data.models} />}
+            {shown === "models" && <Models catalog={data.catalog} />}
             {shown === "users" && <Users me={data.me} version={version} onError={fail} />}
           </>
         )}

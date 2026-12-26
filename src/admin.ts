@@ -1,7 +1,8 @@
 /** Dashboard API, mounted at /admin/api. Everything except /auth needs a signed-in user. */
 import { Hono } from "hono";
 import { generateKey, sha256 } from "./auth";
-import { EXTERNAL_MODELS, MODEL_ALIASES, resolveModel } from "./config";
+import { loadCatalog } from "./catalog";
+import { MODEL_ALIASES, resolveModel } from "./config";
 import { apiError } from "./errors";
 import { accountRoutes, type AdminApp, authRoutes, requireUser, type User, userRoutes } from "./users";
 
@@ -80,14 +81,10 @@ const DETAIL = `r.created_at, k.name AS key_name, r.key_id, r.model, r.endpoint,
   FROM requests r LEFT JOIN api_keys k ON k.id = r.key_id`;
 
 /** Everything a key can be pointed at, for the model picker and catalogue. */
-admin.get("/models", (c) =>
-  c.json({
-    models: [
-      ...Object.entries(MODEL_ALIASES).map(([alias, id]) => ({ id, alias })),
-      ...EXTERNAL_MODELS.map((id) => ({ id, alias: null })),
-    ],
-  }),
-);
+admin.get("/models", async (c) => {
+  const { models, live } = await loadCatalog();
+  return c.json({ models, live, aliases: MODEL_ALIASES, fetched_at: Date.now() });
+});
 
 /** ?range=24h|7d|30d and optional ?key=<id> to look at a single API key. */
 admin.get("/usage", async (c) => {

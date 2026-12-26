@@ -1,4 +1,4 @@
-import { Check, Copy, X } from "lucide-react";
+import { Check, Copy, type LucideIcon, X } from "lucide-react";
 import { AnimatePresence, animate, motion } from "motion/react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 
@@ -71,8 +71,15 @@ export function Modal({ open, title, onClose, children }: { open: boolean; title
   );
 }
 
-export function Empty({ children }: { children: ReactNode }) {
-  return <p className="px-4 py-10 text-center text-sm text-muted">{children}</p>;
+export function Empty({ icon: Icon, title, children, action }: { icon: LucideIcon; title: string; children: ReactNode; action?: ReactNode }) {
+  return (
+    <div className="flex flex-col items-center px-6 py-12 text-center">
+      <span className="mb-4 grid size-12 place-items-center rounded-full border border-dashed border-muted/50 text-muted"><Icon size={20} /></span>
+      <p className="font-semibold">{title}</p>
+      <p className="mt-1 max-w-sm text-sm text-muted">{children}</p>
+      {action && <div className="mt-5">{action}</div>}
+    </div>
+  );
 }
 
 export function Table({ head, children }: { head: string[]; children: ReactNode }) {

@@ -1,4 +1,5 @@
 /** Where traffic goes: API keys on the left, the gateway in the middle, providers on the right. */
+import { Waypoints } from "lucide-react";
 import { motion } from "motion/react";
 import type { ApiKey, Usage } from "./api";
 import { Logo, providerOf } from "./providers";
@@ -28,7 +29,11 @@ export function RouteMap({ flows, keys, onKey }: { flows: Usage["flows"]; keys: 
     // Rejected before the model was known.
     if (!flow.model.startsWith("(")) add(right, providerOf(flow.model).name, { label: providerOf(flow.model).name, model: flow.model }, flow.requests);
   }
-  if (!left.size) return <Empty>No traffic in this range. Create an API key and send a request to see its route here.</Empty>;
+  if (!left.size) return (
+    <Empty icon={Waypoints} title="No traffic in this range" action={<a href="#keys" className="btn">Go to API keys</a>}>
+      Send a request with one of your keys and its route to the provider appears here.
+    </Empty>
+  );
 
   const sources = top(left);
   const targets = top(right);
@@ -76,7 +81,7 @@ export function RouteMap({ flows, keys, onKey }: { flows: Usage["flows"]; keys: 
           {sources.map((n, i) => route(`M0 ${y(i, sources.length)} C160 ${y(i, sources.length)} 160 150 300 150`, n, i))}
           {targets.map((n, i) => route(`M300 150 C440 150 440 ${y(i, targets.length)} 600 ${y(i, targets.length)}`, n, i))}
         </svg>
-        <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full bg-accent px-4 py-2 text-sm font-semibold text-white">Gateway</div>
+        <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full bg-accent px-4 py-2 text-sm font-semibold text-on-accent">Gateway</div>
       </div>
       {column(targets, "right")}
     </div>

@@ -9,7 +9,7 @@ export const MODEL_ALIASES: Record<string, string> = {
   embed: "@cf/baai/bge-m3",
 };
 
-/** Listed by /v1/models in addition to the aliases. These need Unified Billing or a stored key. */
+/** Shown only when the live catalog cannot be read. */
 export const EXTERNAL_MODELS = [
   "openai/gpt-5.5",
   "anthropic/claude-haiku-5.5",
